@@ -51,7 +51,7 @@ const SLEEVE_HORIZON = 60; // bars for the sleeve's return
 const SLEEVE_THR_BPS = 60; // sleeve flip threshold
 const PACE_TRADES = 22; // activity-floor pace, per 240 bars
 const PACE_WINDOW = 240;
-const INS_GAP_BARS = 10; // minimum bars between insurance actions
+const INS_SELL_NOTIONAL = 110_000_000n; // $110 insurance sell: headroom over the $100 minimum
 
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 
@@ -109,7 +109,7 @@ class Bot {
     // --- activity floor: stay on pace for 22 trades per 240 bars ---
     const pace = (PACE_TRADES * (state.seq + 1)) / PACE_WINDOW;
     if (this.filledTrades < pace - 2 && state.seq - this.lastInsSeq >= INS_GAP_BARS) {
-      if (!this.insLot && state.cash >= MIN_NOTIONAL) {
+      if (!this.insLot && state.cash >= MIN_NOTIONAL && posVal + MIN_NOTIONAL <= equity) {
         this.lastInsSeq = state.seq;
         return [
           {
@@ -121,9 +121,12 @@ class Bot {
           },
         ];
       }
-      if (this.insLot && qty > 0n) {
+      if (qty > 0n && posVal >= INS_SELL_NOTIONAL) {
+        // Sell leg: either the insurance lot, or a trim when a buy would
+        // breach the 100% weight cap. $110 of headroom over the $100
+        // minimum, so integer truncation can never push it under.
         this.lastInsSeq = state.seq;
-        let sellQty = (qty * MIN_NOTIONAL) / (posVal === 0n ? 1n : posVal);
+        let sellQty = (qty * INS_SELL_NOTIONAL) / posVal;
         if (sellQty <= 0n || sellQty >= qty) sellQty = qty;
         return [
           {
@@ -155,16 +158,23 @@ class Bot {
     const posValNum = Number(posVal);
 
     if (target - posVal > HALF_STEP && state.cash >= MIN_NOTIONAL) {
-      const spend = state.cash >= STEP ? STEP : state.cash;
-      return [
-        {
-          side: 'buy',
-          symbol: SYMBOL,
-          notional_quote_units: spend,
-          max_slippage_bps: SLIPPAGE_BPS,
-          client_id: `c${this.nextId++}`,
-        },
-      ];
+      // Never buy past the target: heldValue + amount must stay within
+      // the 100% weight cap, and the spend must stay at/above $100.
+      const gap = target - posVal;
+      if (gap >= MIN_NOTIONAL) {
+        const spend = [gap, STEP, state.cash].reduce((a, b) => (a < b ? a : b));
+        if (spend >= MIN_NOTIONAL) {
+          return [
+            {
+              side: 'buy',
+              symbol: SYMBOL,
+              notional_quote_units: spend,
+              max_slippage_bps: SLIPPAGE_BPS,
+              client_id: `c${this.nextId++}`,
+            },
+          ];
+        }
+      }
     }
     if (posVal - target > HALF_STEP && qty > 0n) {
       if (posValNum >= Number(STEP)) {
