@@ -51,6 +51,7 @@ const SLEEVE_HORIZON = 60; // bars for the sleeve's return
 const SLEEVE_THR_BPS = 60; // sleeve flip threshold
 const PACE_TRADES = 22; // activity-floor pace, per 240 bars
 const PACE_WINDOW = 240;
+const INS_GAP_BARS = 10; // minimum bars between insurance actions
 const INS_SELL_NOTIONAL = 110_000_000n; // $110 insurance sell: headroom over the $100 minimum
 
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
