@@ -51,6 +51,8 @@ const SLEEVE_HORIZON = 60; // bars for the sleeve's return
 const SLEEVE_THR_BPS = 60; // sleeve flip threshold
 const PACE_TRADES = 22; // activity-floor pace, per 240 bars
 const PACE_WINDOW = 240;
+const PACE_TAIL_TRADES = 6; // ...then only 6 more per 240 bars: the race is 240 bars,
+// so past that the floor is just maintenance, not a forced churn
 const INS_GAP_BARS = 10; // minimum bars between insurance actions
 const INS_SELL_NOTIONAL = 110_000_000n; // $110 insurance sell: headroom over the $100 minimum
 
@@ -108,7 +110,10 @@ class Bot {
     const equity = state.equity;
 
     // --- activity floor: stay on pace for 22 trades per 240 bars ---
-    const pace = (PACE_TRADES * (state.seq + 1)) / PACE_WINDOW;
+    const pace =
+      state.seq < PACE_WINDOW
+        ? (PACE_TRADES * (state.seq + 1)) / PACE_WINDOW
+        : PACE_TRADES + (PACE_TAIL_TRADES * (state.seq - (PACE_WINDOW - 1))) / PACE_WINDOW;
     if (this.filledTrades < pace - 2 && state.seq - this.lastInsSeq >= INS_GAP_BARS) {
       if (!this.insLot && state.cash >= MIN_NOTIONAL && posVal + MIN_NOTIONAL <= equity) {
         this.lastInsSeq = state.seq;
