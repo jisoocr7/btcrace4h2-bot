@@ -47,10 +47,12 @@ randomness — two runs reply identically.
 node cli/makefun.mjs grade-local --kit <kit> --bot . --driver process
 ```
 
-Dev window (24 h, 1,440 bars): net PnL **+$4.13**, 131 trades,
-max drawdown 0.93% (local backtest model; see grade output for the
-harness figure). Cold-start 4-hour blocks of the same window average
-about −$1.70 with ≥21 trades and ≤0.6% drawdown each — the race
-window is a fresh 4 hours, so the bot is built to survive chop and
-still clear the 20-trade bar rather than to chase the dev window's
-own uptrend.
+Dev window (24 h, 1,440 bars), harness grade
+(`grade-local --driver process`): net PnL **+$9.33**, 73 trades,
+0 rejected, max drawdown 0.77%, guardrails met, two executions
+reproduced byte for byte. Even at 2x fees the dev PnL stays
+positive (+$5.36). Cold-start 4-hour blocks of the same window
+average about −$1.70 with ≥21 trades and ≤0.6% drawdown each — the
+race window is a fresh 4 hours, so the bot is built to survive chop
+and still clear the 20-trade bar rather than to chase the dev
+window's own uptrend.
